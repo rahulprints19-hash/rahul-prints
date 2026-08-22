@@ -6,3 +6,4 @@ renders/
 __pycache__/
 *.log
 *.png
+!assets/**/*.png

@@ -43,6 +43,7 @@ const state = {
   previewScale: 1,
   previewRotation: 0,
   previewRenderTask: null,
+  deferredInstallPrompt: null,
 };
 
 const elements = {};
@@ -153,6 +154,7 @@ document.addEventListener("DOMContentLoaded", () => {
   configurePdfWorker();
   bindEvents();
   initialiseExperience();
+  registerProgressiveWebApp();
   refreshPricingPreview();
 });
 
@@ -282,6 +284,7 @@ function wireElements() {
     "searchResults",
     "mobileMenuButton",
     "topNav",
+    "pwaInstallButton",
   ].forEach((id) => {
     elements[id] = document.getElementById(id);
   });
@@ -498,6 +501,68 @@ function initialiseExperience() {
   if (window.lucide) window.lucide.createIcons();
 }
 
+function registerProgressiveWebApp() {
+  if ("serviceWorker" in navigator) {
+    window.addEventListener(
+      "load",
+      () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {
+          // The website remains fully usable if an older browser cannot register the offline shell.
+        });
+      },
+      { once: true }
+    );
+  }
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    state.deferredInstallPrompt = event;
+    setPwaInstallButton("Install app");
+  });
+
+  window.addEventListener("appinstalled", () => {
+    state.deferredInstallPrompt = null;
+    if (elements.pwaInstallButton) elements.pwaInstallButton.hidden = true;
+    showToast("Rahul Prints is installed and ready from your home screen.");
+  });
+
+  if (isIosBrowser() && !isStandaloneApp()) {
+    setPwaInstallButton("Add to Home Screen");
+  }
+}
+
+function setPwaInstallButton(label) {
+  if (!elements.pwaInstallButton || isStandaloneApp()) return;
+  elements.pwaInstallButton.textContent = label;
+  elements.pwaInstallButton.hidden = false;
+}
+
+async function promptPwaInstall() {
+  if (state.deferredInstallPrompt) {
+    const installPrompt = state.deferredInstallPrompt;
+    state.deferredInstallPrompt = null;
+    installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice?.outcome !== "accepted") {
+      setPwaInstallButton("Install app");
+    }
+    return;
+  }
+
+  if (isIosBrowser()) {
+    showToast("In Safari, tap Share, then choose Add to Home Screen.");
+  }
+}
+
+function isIosBrowser() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+
 function bindExperienceEvents() {
   elements.heroBrowseButton?.addEventListener("click", () => elements.fileInput.click());
   elements.heroDropZone?.addEventListener("click", (event) => {
@@ -546,6 +611,7 @@ function bindExperienceEvents() {
   elements.globalSearchInput?.addEventListener("input", (event) => renderSearchResults(event.target.value));
   elements.searchResults?.addEventListener("click", handleSearchSelection);
   elements.mobileMenuButton?.addEventListener("click", toggleMobileMenu);
+  elements.pwaInstallButton?.addEventListener("click", promptPwaInstall);
   elements.topNav?.addEventListener("click", () => closeMobileMenu());
   document.addEventListener("click", handleOutsideMobileMenuClick);
   document.addEventListener("keydown", handleGlobalShortcut);

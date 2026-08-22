@@ -83,6 +83,9 @@ const STATIC_FILES = {
   "/app.js": "app.js",
   "/portal.js": "portal.js",
   "/styles.css": "styles.css",
+  "/manifest.webmanifest": "manifest.webmanifest",
+  "/sw.js": "sw.js",
+  "/offline": "offline.html",
   "/favicon.ico": "assets/favicons/favicon.ico",
   "/favicon.svg": "assets/favicons/favicon.svg",
   "/apple-touch-icon.png": "assets/favicons/favicon-180.png",
@@ -94,6 +97,7 @@ const CONTENT_TYPES = {
   ".ico": "image/x-icon",
   ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
   ".svg": "image/svg+xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
@@ -220,9 +224,15 @@ function serveAbsoluteFile(response, absolutePath) {
       return;
     }
 
+    const fileBaseName = path.basename(absolutePath);
+    const cacheControl =
+      extension === ".html" || fileBaseName === "sw.js" || fileBaseName === "manifest.webmanifest"
+        ? "no-cache"
+        : "public, max-age=300";
+
     response.writeHead(200, {
       "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
-      "Cache-Control": extension === ".html" ? "no-cache" : "public, max-age=300",
+      "Cache-Control": cacheControl,
     });
     response.end(data);
   });

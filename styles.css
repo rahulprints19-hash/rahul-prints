@@ -3589,3 +3589,216 @@ html[data-theme="dark"] .btn-quiet {
   .hero-copy, .hero-panel, .hero-orb, .confetti i, .preview-skeleton { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+/* Mobile/PWA hardening: keeps the document width stable on narrow iOS and Android screens. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior-x: none;
+}
+
+body {
+  width: 100%;
+  min-width: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main,
+section,
+.container,
+.header-shell,
+.form-column,
+.payment-layout,
+.payment-progress,
+.summary-card,
+.checkout-steps {
+  min-width: 0;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+}
+
+.header-shell {
+  position: relative;
+}
+
+.pdf-preview-panel,
+.pdf-preview-toolbar,
+.pdf-preview-stage,
+.pdf-page-controls {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.pdf-preview-panel,
+.pdf-preview-stage {
+  inline-size: 100%;
+}
+
+.nav-install-button {
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--line));
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--primary-dark);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.nav-install-button:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 620px) {
+  .site-header {
+    padding-left: max(0px, env(safe-area-inset-left));
+    padding-right: max(0px, env(safe-area-inset-right));
+  }
+
+  .top-nav {
+    max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+
+  .top-nav .nav-install-button {
+    width: 100%;
+    justify-content: flex-start;
+    padding-inline: 14px;
+    text-align: left;
+  }
+
+  .checkout-steps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 5px 3px;
+  }
+
+  .checkout-steps .journey-card {
+    min-width: 0;
+    min-height: 66px;
+    padding: 7px 2px;
+    gap: 3px;
+  }
+
+  .checkout-steps .journey-card strong {
+    overflow-wrap: anywhere;
+    font-size: clamp(0.56rem, 2.45vw, 0.66rem);
+    line-height: 1.1;
+  }
+
+  .checkout-steps .journey-card:not(:last-child)::after {
+    height: 20px;
+  }
+
+  .analysis-breakdown {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .breakdown-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 11px 12px;
+  }
+
+  .breakdown-row strong {
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  .pdf-preview-stage {
+    min-height: 300px;
+    max-height: min(62vh, 480px);
+    padding: 12px;
+    contain: inline-size;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .preview-skeleton {
+    inset: 12px 10%;
+  }
+
+  .payment-progress {
+    gap: 8px;
+  }
+
+  .payment-progress-item {
+    min-width: 0;
+    padding: 12px;
+  }
+
+  .payment-progress-item strong,
+  .paymentDetails,
+  .gateway-card p,
+  .gateway-card h4,
+  .summary-card strong {
+    overflow-wrap: anywhere;
+  }
+
+  .summary-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .summary-card strong {
+    font-size: clamp(1.04rem, 5vw, 1.35rem);
+  }
+
+  .gateway-card {
+    min-height: 0;
+    padding: 18px;
+  }
+
+  .payment-panel-shell,
+  .success-card {
+    scroll-margin-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+
+  .success-actions .btn,
+  .order-submit,
+  #razorpayLaunchButton {
+    min-height: 52px;
+  }
+}
+
+@media (max-width: 374px) {
+  .container {
+    width: min(100% - 20px, 1220px);
+  }
+
+  .header-shell {
+    padding-left: 8px;
+  }
+
+  .brand strong {
+    max-width: 38vw;
+  }
+
+  .hero-points {
+    gap: 5px;
+  }
+
+  .hero-points span {
+    padding-inline: 3px;
+    font-size: 0.62rem;
+  }
+
+  .checkout-steps .journey-step {
+    width: 23px;
+    height: 23px;
+    font-size: 0.66rem;
+  }
+}
