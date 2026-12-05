@@ -1,10 +1,12 @@
-const CACHE_NAME = "rahul-prints-shell-v2";
+const CACHE_NAME = "rahul-prints-campus-v1";
 const APP_SHELL = [
   "/",
   "/offline",
+  "/assets/studio/campus.css",
+  "/assets/studio/campus.js",
   "/manifest.webmanifest",
-  "/styles.css?v=mobile-pwa-20260822b",
-  "/app.js?v=mobile-pwa-20260822",
+  "/styles.css?v=campus-2",
+  "/app.js?v=campus-2",
   "/assets/favicons/pwa-192.png",
   "/assets/favicons/pwa-512.png",
 ];

@@ -12,10 +12,14 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN --mount=type=secret,id=build_ca \
+    if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi \
+    && npm ci --omit=dev --no-audit --no-fund
 
 COPY requirements.txt ./
-RUN python3 -m pip install --break-system-packages -r requirements.txt
+RUN --mount=type=secret,id=build_ca \
+    if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi \
+    && python3 -m pip install --break-system-packages -r requirements.txt
 
 COPY . .
 

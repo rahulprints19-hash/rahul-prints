@@ -7,6 +7,7 @@ renders
 __pycache__
 *.log
 *.png
+!assets/**/*.png
 *.pdf
 dummy-port.err.log
 dummy-port.out.log

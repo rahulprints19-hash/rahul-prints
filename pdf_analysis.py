@@ -1,7 +1,10 @@
 import json
 import sys
 
-import fitz
+try:
+    import pymupdf as fitz
+except ImportError:  # Earlier releases in the supported 1.24 series
+    import fitz
 
 
 COLOR_DELTA = 12

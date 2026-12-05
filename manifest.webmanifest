@@ -8,8 +8,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f7f8fb",
-  "theme_color": "#f7f8fb",
+  "background_color": "#fffbe9",
+  "theme_color": "#fffbe9",
   "icons": [
     {
       "src": "/assets/favicons/pwa-192.png",

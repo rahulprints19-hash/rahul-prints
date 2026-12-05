@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Staff print desk · Rahul Prints</title>
+    <link rel="stylesheet" href="/styles.css?v=campus-2" />
+    <link rel="stylesheet" href="/assets/studio/campus.css" />
+    <script defer src="/assets/studio/admin.js"></script>
+  </head>
+  <body>
+    <main class="staff container narrow section">
+      <a href="/">← Rahul Prints</a>
+      <h1>Staff print desk.</h1>
+      <form id="login" class="track-form" hidden>
+        <label
+          >Username<input
+            name="username"
+            autocomplete="username"
+            required /></label
+        ><label
+          >Password<input
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required /></label
+        ><button class="btn btn-primary">Sign in</button>
+      </form>
+      <p id="message" role="status"></p>
+      <section id="dashboard" hidden>
+        <button type="button" id="logout" class="btn btn-secondary">
+          Sign out
+        </button>
+        <details class="staff-prices">
+          <summary>Manage print rates</summary>
+          <form id="prices" class="track-form">
+            <label
+              >B/W per page (₹)<input
+                type="number"
+                name="bw"
+                min="0"
+                step=".01"
+                required
+            /></label>
+            <label
+              >Colour per page (₹)<input
+                type="number"
+                name="color"
+                min="0"
+                step=".01"
+                required
+            /></label>
+            <label
+              >Service charge (₹)<input
+                type="number"
+                name="fixed"
+                min="0"
+                step=".01"
+                required
+            /></label>
+            <label
+              >Minimum total (₹)<input
+                type="number"
+                name="minimumOrder"
+                min="0"
+                step=".01"
+                required
+            /></label>
+            <label
+              ><input type="checkbox" name="enabled" />Apply service
+              charge</label
+            ><button class="btn btn-primary">Save prices</button>
+          </form>
+        </details>
+        <h2>Orders</h2>
+        <form class="track-form" id="filter">
+          <label>Find an order<input name="q" type="search" /></label
+          ><button class="btn btn-primary">Search / refresh</button>
+        </form>
+        <div id="orders"></div>
+      </section>
+    </main>
+  </body>
+</html>

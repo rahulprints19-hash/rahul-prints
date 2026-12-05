@@ -151,7 +151,6 @@ document.addEventListener("DOMContentLoaded", () => {
   wireElements();
   applyPublicConfig();
   void refreshPublicConfig();
-  configurePdfWorker();
   bindEvents();
   initialiseExperience();
   registerProgressiveWebApp();
@@ -298,6 +297,9 @@ function wireElements() {
 }
 
 function applyPublicConfig() {
+  updateDeskEstimate();
+  document.getElementById("deskBw").textContent = formatCurrency(APP_CONFIG.pricing.bw);
+  document.getElementById("deskColor").textContent = formatCurrency(APP_CONFIG.pricing.color);
   elements.priceBwDisplay.textContent = formatCurrency(APP_CONFIG.pricing.bw);
   elements.priceColorDisplay.textContent = formatCurrency(APP_CONFIG.pricing.color);
   elements.paymentWindowDisplay.textContent = `${APP_CONFIG.paymentTimeoutMinutes} minutes`;
@@ -387,11 +389,30 @@ function syncCurrentOrderPricingAfterConfigUpdate() {
   }
 }
 
-function configurePdfWorker() {
-  if (window.pdfjsLib) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+async function loadPdfTools() {
+  if (!window.pdfjsLib) {
+    const pdf = await import("/vendor/pdf.mjs");
+    pdf.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.mjs";
+    window.pdfjsLib = pdf;
   }
+}
+
+const scriptLoads = new Map();
+function loadCheckoutScript(url) {
+  if (!scriptLoads.has(url)) {
+    const ready = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = url;
+      script.onload = resolve;
+      script.onerror = () => {
+        scriptLoads.delete(url);
+        reject(new Error("Could not load the required tool. Check your connection and try again."));
+      };
+      document.head.append(script);
+    });
+    scriptLoads.set(url, ready);
+  }
+  return scriptLoads.get(url);
 }
 
 function isRazorpayReady() {
@@ -564,7 +585,11 @@ function isStandaloneApp() {
 }
 
 function bindExperienceEvents() {
+  document.getElementById("estimate").addEventListener("input", updateDeskEstimate);
   elements.heroBrowseButton?.addEventListener("click", () => elements.fileInput.click());
+  elements.fileInput.addEventListener("change", () => {
+    if (elements.fileInput.files.length) scrollToElementWithHeaderOffset(elements.uploadForm);
+  });
   elements.heroDropZone?.addEventListener("click", (event) => {
     if (!event.target.closest("button")) elements.fileInput.click();
   });
@@ -656,7 +681,7 @@ function updateUploadExperience(file = elements.fileInput?.files?.[0], progress 
 
   const total = Number(progress?.totalPages || 0);
   const processed = Number(progress?.processedPages || 0);
-  const percentage = total ? Math.max(8, Math.round((processed / total) * 100)) : isReady ? 100 : 12;
+  const percentage = total ? Math.round((processed / total) * 100) : isReady ? 100 : 0;
   elements.uploadProgressBar.style.width = `${percentage}%`;
   elements.uploadProgressText.textContent = total ? `Analysing page ${processed} of ${total} - ${percentage}%` : "Opening and checking your PDF...";
   elements.selectedFileName.textContent = file.name;
@@ -670,11 +695,17 @@ function formatFileSize(bytes) {
 }
 
 async function loadPdfPreview(file) {
-  if (!file || !window.pdfjsLib || !elements.pdfPreviewCanvas) return;
+  if (!file || !elements.pdfPreviewCanvas) return;
   try {
+    await loadPdfTools();
     elements.previewSkeleton.classList.remove("is-hidden");
     const data = await file.arrayBuffer();
-    state.previewPdf = await window.pdfjsLib.getDocument({ data }).promise;
+    const pdf = await window.pdfjsLib.getDocument({ isEvalSupported: false, data }).promise;
+    if (file !== elements.fileInput.files[0]) {
+      await pdf.destroy();
+      return;
+    }
+    state.previewPdf = pdf;
     state.previewPage = 1;
     state.previewScale = 1;
     state.previewRotation = 0;
@@ -735,11 +766,13 @@ function applyTheme(theme) {
   const dark = theme === "dark";
   elements.themeToggle?.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
   if (elements.themeToggle) elements.themeToggle.innerHTML = `<i data-lucide="${dark ? "sun" : "moon"}"></i>`;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1020" : "#f7f8fb");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#242320" : "#fffbe9");
   if (window.lucide) window.lucide.createIcons();
 }
 
 const SEARCH_ITEMS = [
+  { label: "Track an order", detail: "Check status or order history", target: "tracking", icon: "map-pin" },
+  { label: "Print questions", detail: "File types, pricing and pickup", target: "faq", icon: "circle-help" },
   { label: "Upload a PDF", detail: "Start a new print order", target: "uploadForm", icon: "upload-cloud" },
   { label: "Black and white printing", detail: "Choose the affordable print mode", target: "uploadForm", icon: "palette" },
   { label: "Copies and paper size", detail: "Update print settings", target: "uploadForm", icon: "settings-2" },
@@ -887,6 +920,7 @@ async function handleFileSelection(event) {
     return;
   }
 
+  document.dispatchEvent(new Event("printu:working"));
   state.isAnalyzingPdf = true;
   state.analysisProgress = {
     fileName: file.name,
@@ -928,7 +962,8 @@ async function handleFileSelection(event) {
     updateUploadExperience(file, null, "ready");
     updateJourneyStep("settings");
     refreshPricingPreview();
-    showToast("Upload complete. Your PDF is ready for printing.");
+    document.dispatchEvent(new Event("printu:ready"));
+    showToast(document.getElementById("voice").value === "meme" ? "Assignment secured. Panic reduced." : "Your PDF is ready for printing.");
   } catch (error) {
     if (state.analysisRunId !== analysisRunId) {
       return;
@@ -1054,9 +1089,7 @@ async function analyzePdf(file, onProgress = () => {}) {
 
     return result.analysis;
   } catch (error) {
-    if (!window.pdfjsLib) {
-      throw error;
-    }
+    await loadPdfTools();
 
     return analyzePdfInBrowser(file, onProgress);
   }
@@ -1064,7 +1097,7 @@ async function analyzePdf(file, onProgress = () => {}) {
 
 async function analyzePdfInBrowser(file, onProgress = () => {}) {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const pdf = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+  const pdf = await window.pdfjsLib.getDocument({ isEvalSupported: false, data: bytes }).promise;
   let bwPages = 0;
   let colorPages = 0;
 
@@ -1247,6 +1280,26 @@ function buildOrderFromForm(existingMeta = {}) {
   };
 }
 
+function priceForCopies(printSubtotal, serviceChargeConfig = getServiceChargeConfig()) {
+  const serviceCharge = serviceChargeConfig.enabled && printSubtotal > 0 ? serviceChargeConfig.fixed : 0;
+  const subtotalWithService = printSubtotal + serviceCharge;
+  const minimumChargeAdjustment = printSubtotal > 0
+    ? Math.max(0, serviceChargeConfig.minimumOrder - subtotalWithService)
+    : 0;
+  return { serviceCharge, minimumChargeAdjustment, grandTotal: subtotalWithService + minimumChargeAdjustment };
+}
+
+function updateDeskEstimate() {
+  const fields = ["estimateBw", "estimateColor"].map(id => document.getElementById(id));
+  const output = document.getElementById("estimateTotal");
+  if (fields.some(field => !field.validity.valid)) {
+    output.textContent = "Enter whole page counts of zero or more.";
+    return;
+  }
+  const subtotal = Number(fields[0].value) * APP_CONFIG.pricing.bw + Number(fields[1].value) * APP_CONFIG.pricing.color;
+  output.textContent = "Estimate " + formatCurrency(priceForCopies(subtotal).grandTotal);
+}
+
 function buildPricingSummary() {
   if (!state.pdfAnalysis) {
     return null;
@@ -1263,11 +1316,7 @@ function buildPricingSummary() {
   const colorCostPerCopy = colorPages * APP_CONFIG.pricing.color;
   const totalPerCopy = bwCostPerCopy + colorCostPerCopy;
   const printSubtotal = totalPerCopy * copies;
-  const serviceCharge = serviceChargeConfig.enabled && printSubtotal > 0 ? serviceChargeConfig.fixed : 0;
-  const subtotalWithService = printSubtotal + serviceCharge;
-  const minimumChargeAdjustment = printSubtotal > 0
-    ? Math.max(0, serviceChargeConfig.minimumOrder - subtotalWithService)
-    : 0;
+  const { serviceCharge, minimumChargeAdjustment, grandTotal } = priceForCopies(printSubtotal, serviceChargeConfig);
   const savingsPerCopy = useBlackWhiteOnly
     ? originalColorPages * Math.max(APP_CONFIG.pricing.color - APP_CONFIG.pricing.bw, 0)
     : 0;
@@ -1287,7 +1336,7 @@ function buildPricingSummary() {
     serviceCharge,
     minimumOrderCharge: serviceChargeConfig.minimumOrder,
     minimumChargeAdjustment,
-    grandTotal: subtotalWithService + minimumChargeAdjustment,
+    grandTotal,
     savingsPerCopy,
     convertedToBw,
     useBlackWhiteOnly,
@@ -2111,11 +2160,6 @@ async function launchRazorpayCheckout() {
     return;
   }
 
-  if (typeof window.Razorpay !== "function") {
-    showPaymentFeedback("The Razorpay checkout script is still loading. Please wait a moment and try again.", "warning");
-    return;
-  }
-
   if (state.isLaunchingRazorpay) {
     showPaymentFeedback("Secure checkout is already being prepared. Please wait a moment.", "info");
     return;
@@ -2127,6 +2171,7 @@ async function launchRazorpayCheckout() {
   let checkoutOpened = false;
   try {
     showPaymentFeedback("Preparing secure Razorpay checkout...", "working");
+    await loadCheckoutScript("https://checkout.razorpay.com/v1/checkout.js");
     const checkout = await createRazorpayOrder();
 
     state.currentOrder.payment = {
@@ -2154,7 +2199,7 @@ async function launchRazorpayCheckout() {
         documentName: state.currentOrder.document.fileName,
       },
       theme: {
-        color: "#1958ff",
+        color: "#6743a4",
       },
       modal: {
         ondismiss: () => {
@@ -2634,6 +2679,7 @@ async function submitOrderConfirmation() {
 }
 
 function handleSuccessfulConfirmation(result) {
+  document.dispatchEvent(new Event("printu:confirmed"));
   window.clearInterval(state.timerIntervalId);
   elements.timerChip.classList.remove("is-expired");
   elements.upiPanel.classList.add("is-hidden");
@@ -3068,13 +3114,14 @@ async function ensureBlackWhitePdfPrepared(file) {
 }
 
 async function createBlackWhitePdfUpload(file) {
+  await Promise.all([loadPdfTools(), loadCheckoutScript("/vendor/jspdf.js")]);
   const jsPdfCtor = window.jspdf?.jsPDF;
   if (!jsPdfCtor || !window.pdfjsLib) {
     throw new Error("Black-and-white PDF export is temporarily unavailable. Continue with the original PDF and try again later.");
   }
 
   const sourceBytes = new Uint8Array(await file.arrayBuffer());
-  const sourcePdf = await window.pdfjsLib.getDocument({ data: sourceBytes }).promise;
+  const sourcePdf = await window.pdfjsLib.getDocument({ isEvalSupported: false, data: sourceBytes }).promise;
   const variants = sourcePdf.numPages > 12
     ? [
         { scale: 1.05, quality: 0.72, compression: "FAST" },
@@ -3473,6 +3520,7 @@ function startFreshOrder() {
 }
 
 function showToast(message, isError = false) {
+  if (isError) document.dispatchEvent(new Event("printu:error"));
   elements.toast.innerHTML = `<span class="toast-icon"><i data-lucide="${isError ? "circle-x" : "circle-check"}"></i></span><span class="toast-message">${escapeHtml(message)}</span>`;
   elements.toast.classList.toggle("is-error", isError);
   elements.toast.classList.add("is-visible");

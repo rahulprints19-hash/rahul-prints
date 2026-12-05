@@ -81,7 +81,15 @@ const RAZORPAY_API_BASE = sanitizeText(process.env.RAZORPAY_API_BASE) || "https:
 const STATIC_FILES = {
   "/": "rahul-prints-pro-with-email.html",
   "/app.js": "app.js",
-  "/portal.js": "portal.js",
+  "/admin": "admin.html",
+  "/vendor/lucide.js": "node_modules/lucide/dist/umd/lucide.min.js",
+  "/vendor/pdf.mjs": "node_modules/pdfjs-dist/build/pdf.min.mjs",
+  "/vendor/pdf.worker.mjs": "node_modules/pdfjs-dist/build/pdf.worker.min.mjs",
+  "/vendor/jspdf.js": "node_modules/jspdf/dist/jspdf.umd.min.js",
+  "/vendor/css/icons.css": "node_modules/@fortawesome/fontawesome-free/css/all.min.css",
+  "/vendor/webfonts/fa-solid-900.woff2": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2",
+  "/vendor/webfonts/fa-brands-400.woff2": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.woff2",
+  "/vendor/webfonts/fa-regular-400.woff2": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2",
   "/styles.css": "styles.css",
   "/manifest.webmanifest": "manifest.webmanifest",
   "/sw.js": "sw.js",
@@ -92,6 +100,8 @@ const STATIC_FILES = {
 };
 
 const CONTENT_TYPES = {
+  ".woff2": "font/woff2",
+  ".mjs": "text/javascript; charset=utf-8",
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".ico": "image/x-icon",
@@ -3089,6 +3099,12 @@ const server = http.createServer(async (request, response) => {
 
   if (request.method === "GET" && Object.prototype.hasOwnProperty.call(STATIC_FILES, pathname)) {
     serveFile(response, pathname);
+    return;
+  }
+
+  if (request.method === "GET" && !pathname.startsWith("/api/") && request.headers.accept?.includes("text/html")) {
+    response.writeHead(404, { "Content-Type": CONTENT_TYPES[".html"] });
+    response.end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page missing · Rahul Prints</title><link rel="stylesheet" href="/assets/studio/campus.css"><main class="notice"><span class="label">RAHUL PRINTS / 404</span><h1>This page bunked class.</h1><a href="/">Back to the print desk →</a></main></html>');
     return;
   }
 
